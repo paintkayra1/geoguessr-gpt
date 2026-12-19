@@ -289,4 +289,149 @@ document.querySelectorAll("[data-key]").forEach(b=>{
 document.addEventListener("visibilitychange",()=>last=performance.now());
 setModStatus(modInstalled?"MOD VAR • KURULDU":"Mod yok");
 if(window.amongMods)setTimeout(checkDesktopModsAtStartup,700);
+
+/* PeerJS online multiplayer */
+let netMode="offline",netHost=false,netStarted=false,netPeer=null,netHostConn=null,netConnections=new Map(),netPlayers=[],remotePlayers=[],localPeerId="",localOnlineName="",netTick=0,inputTick=0;
+function netStatus(s){$("onlineStatus").textContent=s}
+function netSend(c,m){try{if(c&&c.open)c.send(m)}catch(e){}}
+function netBroadcast(m){netConnections.forEach(c=>netSend(c,m))}
+function netName(){return ($("onlineName").value||"Oyuncu").trim().slice(0,14)||"Oyuncu"}
+function netLobby(){
+ $("lobbyBox").classList.remove("hidden");$("roomCodeText").textContent=netHost?localPeerId:$("joinCode").value;
+ $("partyPlayers").innerHTML="";
+ netPlayers.forEach(p=>{const el=document.createElement("div");el.className="partyPlayer";el.textContent=p.name+(p.host?" (Kurucu)":"");$("partyPlayers").appendChild(el)});
+ $("startOnline").classList.toggle("hidden",!netHost);
+}
+function netClose(){
+ try{netPeer&&netPeer.destroy()}catch(e){}
+ netPeer=null;netHostConn=null;netConnections=new Map();netPlayers=[];remotePlayers=[];netMode="offline";netHost=false;netStarted=false;localPeerId="";
+}
+function netCreate(){
+ if(typeof Peer==="undefined"){netStatus("PeerJS yüklenmedi; internet bağlantısını kontrol et.");return}
+ netClose();netMode="hostLobby";netHost=true;localOnlineName=netName();netStatus("Parti oluşturuluyor...");
+ const code=String(Math.floor(100000+Math.random()*900000));
+ netPeer=new Peer(code,{debug:1});
+ netPeer.on("open",id=>{localPeerId=id;netPlayers=[{id,name:localOnlineName,host:true}];$("roomCodeText").textContent=id;netStatus("Parti hazır. 6 haneli kodu arkadaşına gönder.");netLobby()});
+ netPeer.on("connection",c=>{
+  netConnections.set(c.peer,c);
+  c.on("data",m=>netHostMessage(c,m));
+  c.on("close",()=>{netConnections.delete(c.peer);netPlayers=netPlayers.filter(p=>p.id!==c.peer);if(!netStarted){netLobby();netBroadcast({type:"lobby",players:netPlayers})}});
+ });
+ netPeer.on("error",e=>netStatus("Bağlantı hatası: "+e.type+". Yeni parti oluşturmayı dene."));
+}
+function netJoin(){
+ if(typeof Peer==="undefined"){netStatus("PeerJS yüklenmedi.");return}
+ const code=($("joinCode").value||"").trim();if(!/^\d{6}$/.test(code)){netStatus("6 haneli parti kodunu yaz.");return}
+ netClose();netMode="guestLobby";localOnlineName=netName();netStatus("Partiye bağlanılıyor...");
+ netPeer=new Peer(undefined,{debug:1});
+ netPeer.on("open",id=>{localPeerId=id;netHostConn=netPeer.connect(code,{reliable:true});netHostConn.on("open",()=>netSend(netHostConn,{type:"join",name:localOnlineName}));netHostConn.on("data",netGuestMessage);netHostConn.on("close",()=>netStatus("Parti bağlantısı kesildi."))});
+ netPeer.on("error",e=>netStatus(e.type==="peer-unavailable"?"Bu kodda parti bulunamadı.":"Bağlantı hatası: "+e.type));
+}
+function netHostMessage(c,m){
+ if(!m)return;const id=c.peer;
+ if(m.type==="join"&&!netStarted){if(!netPlayers.some(p=>p.id===id))netPlayers.push({id,name:String(m.name||"Oyuncu").slice(0,14)});netLobby();netBroadcast({type:"lobby",players:netPlayers})}
+ if(m.type==="chat"){const p=netPlayers.find(p=>p.id===id);if(p){netBroadcast({type:"chat",name:p.name,text:String(m.text||"").slice(0,100)})}}
+ if(netStarted&&m.type==="move"){const p=remotePlayers.find(p=>p.id===id);if(p)p.input={x:clamp(+m.x||0,-1,1),y:clamp(+m.y||0,-1,1)}}
+ if(netStarted&&m.type==="interact")netInteract(id);
+ if(netStarted&&m.type==="kill")netKill(id);
+ if(netStarted&&m.type==="sabotage")netSabotage(id);
+}
+function netGuestMessage(m){
+ if(!m)return;
+ if(m.type==="lobby"){netPlayers=m.players||[];netLobby();netStatus("Partiye bağlandın. Kurucunun başlatmasını bekle.")}
+ if(m.type==="chat")netChatLine(m.name,m.text);
+ if(m.type==="start")netInit(m.state,localPeerId);
+ if(m.type==="state")netApply(m.state);
+ if(m.type==="end"&&playing)end(!!m.win,m.text||"Maç bitti.");
+}
+function netChatLine(name,textValue){const p=document.createElement("p");p.textContent=name+": "+textValue;$("partyChat").appendChild(p);$("partyChat").scrollTop=$("partyChat").scrollHeight}
+function netChat(){
+ const textValue=$("partyChatInput").value.trim();if(!textValue)return;$("partyChatInput").value="";
+ if(netHost){netBroadcast({type:"chat",name:localOnlineName,text:textValue});netChatLine(localOnlineName,textValue)}
+ else netSend(netHostConn,{type:"chat",text:textValue});
+}
+function netStateNew(){
+ const ps=netPlayers.map((p,i)=>({id:p.id,name:p.name,x:1160+(i%3)*52,y:300+Math.floor(i/3)*52,color:colors[i%colors.length],alive:true,impostor:false,input:{x:0,y:0}}));
+ ps[Math.floor(Math.random()*ps.length)].impostor=true;
+ const bs=[];for(let i=0;i<Number($("count").value);i++)bs.push({x:rnd(950,1380),y:rnd(200,500),tx:rnd(100,2450),ty:rnd(100,1750),color:colors[(i+ps.length)%colors.length],name:names[i%names.length],alive:true,impostor:false,wait:rnd(1,4),chat:"",chatTime:0,chatTimer:rnd(2,6)});
+ return {players:ps,bots:bs,tasks:tasks.map(t=>({...t,done:false})),bodies:[],done:0,level:$("level").value,sabotageTimer:0,sabotageCooldown:0,cool:0};
+}
+function netInit(s,id){
+ netStarted=true;playing=true;ended=false;level=s.level||"normal";
+ const me=s.players.find(p=>p.id===id);if(!me)return;
+ player={...me};role=player.impostor?"impostor":"crew";remotePlayers=s.players.filter(p=>p.id!==id).map(p=>({...p,input:{x:0,y:0}}));
+ bots=s.bots.map(b=>({...b}));bodies=s.bodies.map(b=>({...b}));s.tasks.forEach((t,i)=>{tasks[i].done=!!t.done});
+ done=s.done||0;sabotageTimer=s.sabotageTimer||0;sabotageCooldown=s.sabotageCooldown||0;cool=s.cool||0;
+ $("menu").classList.add("hidden");$("game").classList.remove("hidden");$("result").classList.add("hidden");
+ $("roleIntro").classList.remove("hidden","impostor","crew");$("roleIntro").classList.add(role==="impostor"?"impostor":"crew");
+ $("roleIntroTitle").textContent=role==="impostor"?"IMPOSTOR":"CREWMATE";
+ $("roleIntroSmall").textContent=role==="impostor"?"SAHTEKÂR OLARAK SEÇİLDİN":"MÜRETTEBAT OLARAK SEÇİLDİN";
+ $("roleIntroDesc").textContent=role==="impostor"?"Arkadaşlarını etkisiz hâle getir.":"Görevleri tamamla ve sahtekâra dikkat et.";
+ hud();if(introTimer)clearTimeout(introTimer);introTimer=setTimeout(()=>{$("roleIntro").classList.add("hidden");last=performance.now();requestAnimationFrame(loop)},2100);
+}
+function netStartGame(){
+ if(!netHost||netStarted)return;const s=netStateNew();netInit(s,localPeerId);netBroadcast({type:"start",state:s});
+}
+function netSnapshot(){return {players:[player,...remotePlayers].map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,color:p.color,alive:p.alive,impostor:p.impostor})),bots:bots.map(b=>({...b})),tasks:tasks.map(t=>({...t})),bodies:bodies.map(b=>({...b})),done,level,sabotageTimer,sabotageCooldown,cool}}
+function netApply(s){
+ if(!s||netHost)return;const me=s.players.find(p=>p.id===localPeerId);if(me){Object.assign(player,me);role=player.impostor?"impostor":"crew"}
+ remotePlayers=s.players.filter(p=>p.id!==localPeerId).map(p=>({...p,input:{x:0,y:0}}));bots=s.bots.map(b=>({...b}));bodies=s.bodies.map(b=>({...b}));
+ s.tasks.forEach((t,i)=>tasks[i].done=!!t.done);done=s.done;sabotageTimer=s.sabotageTimer;sabotageCooldown=s.sabotageCooldown;cool=s.cool;hud();
+}
+function netActor(id){return id===localPeerId?player:remotePlayers.find(p=>p.id===id)}
+function netInteract(id){
+ const a=netActor(id);if(!a||!a.alive)return;
+ if(a.impostor){netKill(id);return}
+ let t=null,dist=112;for(const q of tasks)if(!q.done&&d(a,q)<dist){t=q;dist=d(a,q)}
+ if(t){t.done=true;done++;if(done===tasks.length)end(true,"Bütün görevler tamamlandı!")}
+ else{let body=null,bd=110;for(const b of bodies)if(d(a,b)<bd){body=b;bd=d(a,b)}if(body)bodies.splice(bodies.indexOf(body),1)}
+}
+function netKill(id){
+ const a=netActor(id);if(!a||!a.alive||!a.impostor||cool>0)return;
+ let target=null,dist=105;for(const b of bots)if(b.alive&&d(a,b)<dist){target=b;dist=d(a,b)}
+ for(const p of [player,...remotePlayers])if(p.id!==id&&p.alive&&d(a,p)<dist){target=p;dist=d(a,p)}
+ if(target){target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color});cool=level==="easy"?8:level==="hard"?15:11}
+}
+function netSabotage(id){const a=netActor(id);if(a&&a.alive&&a.impostor&&sabotageCooldown<=0){sabotageTimer=22;sabotageCooldown=38}}
+function update(dt){
+ if(netMode==="guest"&&netStarted){
+  let x=0,y=0;if(keys.ArrowLeft||keys.a||keys.A||held.left)x--;if(keys.ArrowRight||keys.d||keys.D||held.right)x++;
+  if(keys.ArrowUp||keys.w||keys.W||held.up)y--;if(keys.ArrowDown||keys.s||keys.S||held.down)y++;
+  const l=Math.hypot(x,y);if(l){x/=l;y/=l}if(performance.now()-inputTick>75){netSend(netHostConn,{type:"move",x,y});inputTick=performance.now()}return;
+ }
+ let x=0,y=0;if(keys.ArrowLeft||keys.a||keys.A||held.left)x--;if(keys.ArrowRight||keys.d||keys.D||held.right)x++;
+ if(keys.ArrowUp||keys.w||keys.W||held.up)y--;if(keys.ArrowDown||keys.s||keys.S||held.down)y++;
+ if(x||y){const l=Math.hypot(x,y);player.x=clamp(player.x+x/l*265*dt,50,MAP_W-50);player.y=clamp(player.y+y/l*265*dt,50,MAP_H-50)}
+ if(netHost&&netStarted)remotePlayers.forEach(p=>{const v=p.input||{x:0,y:0},l=Math.hypot(v.x,v.y);if(l){p.x=clamp(p.x+v.x/l*265*dt,50,MAP_W-50);p.y=clamp(p.y+v.y/l*265*dt,50,MAP_H-50)}});
+ const speed=level==="easy"?77:level==="hard"?122:96;
+ if(netMode==="offline"||netHost){
+  const lines=["Şu görevimi bitireyim.","Elektrik tarafına gidiyorum.","Admin'e uğrayacağım.","Bir şey duydum, kontrol ediyorum.","O2 tarafını kontrol eder misiniz?","Kabloları halletmem gerekiyor.","Burada görev var mı?","Birazdan kafeteryaya dönerim."];
+  bots.forEach(b=>{if(!b.alive)return;b.wait-=dt;b.chatTimer-=dt;if(b.chatTime>0)b.chatTime-=dt;if(b.chatTimer<=0){b.chat=lines[Math.floor(Math.random()*lines.length)];b.chatTime=2.8;b.chatTimer=rnd(5,9)}let vx=b.tx-b.x,vy=b.ty-b.y,l=Math.hypot(vx,vy);if(l<35||b.wait<=0){b.tx=rnd(80,MAP_W-80);b.ty=rnd(80,MAP_H-80);b.wait=rnd(2.2,5);vx=b.tx-b.x;vy=b.ty-b.y;l=Math.hypot(vx,vy)}if(l>1){b.x+=vx/l*speed*dt;b.y+=vy/l*speed*dt}});
+ }
+ if(netMode==="offline"&&role==="crew"){const imp=bots.find(b=>b.alive&&b.impostor);if(imp){impTimer-=dt;if(impTimer<=0){let target=null,bd=Infinity;for(const b of bots)if(b.alive&&!b.impostor&&d(imp,b)<bd){target=b;bd=d(imp,b)}if(player.alive&&d(imp,player)<bd){target=player;bd=d(imp,player)}if(target&&bd<105){if(target===player){player.alive=false;end(false,"Sahtekâr seni yakaladı.")}else{target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color})}}impTimer=level==="easy"?20:level==="hard"?9:13}}}
+ if(cool>0)cool=Math.max(0,cool-dt);if(sabotageCooldown>0)sabotageCooldown=Math.max(0,sabotageCooldown-dt);if(sabotageTimer>0)sabotageTimer=Math.max(0,sabotageTimer-dt);
+ if(netHost&&netStarted&&performance.now()-netTick>100){netBroadcast({type:"state",state:netSnapshot()});netTick=performance.now()}
+ if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$("toast").classList.remove("show")}
+}
+function draw(){
+ const cx=clamp(player.x-W/2,0,MAP_W-W),cy=clamp(player.y-H/2,0,MAP_H-H);ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(-cx,-cy);
+ map();drawBodies();bots.forEach(b=>crew(b,false));remotePlayers.forEach(p=>crew(p,false));crew(player,true);ctx.restore();
+ const px=player.x-cx,py=player.y-cy,vision=sabotageTimer>0?118:290;fogCtx.setTransform(1,0,0,1,0,0);fogCtx.clearRect(0,0,W,H);fogCtx.globalCompositeOperation="source-over";fogCtx.fillStyle="rgba(1,6,16,.96)";fogCtx.fillRect(0,0,W,H);fogCtx.globalCompositeOperation="destination-out";
+ const g=fogCtx.createRadialGradient(px,py,0,px,py,vision);g.addColorStop(0,"rgba(0,0,0,1)");g.addColorStop(.72,"rgba(0,0,0,.9)");g.addColorStop(1,"rgba(0,0,0,0)");fogCtx.fillStyle=g;fogCtx.beginPath();fogCtx.arc(px,py,vision,0,Math.PI*2);fogCtx.fill();fogCtx.globalCompositeOperation="source-over";ctx.drawImage(fogCanvas,0,0);
+}
+function start(){
+ netClose();role=$("role").value==="random"?(Math.random()<.5?"crew":"impostor"):$("role").value;level=$("level").value;done=0;tasks.forEach(t=>t.done=false);bodies=[];ended=false;playing=true;cool=0;sabotageCooldown=0;sabotageTimer=0;remotePlayers=[];
+ player={x:1160,y:300,color:"#25c7e8",name:"SEN",alive:true,subRole:null};bots=[];
+ const n=Number($("count").value),imp=role==="crew"?Math.floor(Math.random()*n):-1;for(let i=0;i<n;i++)bots.push({x:rnd(1000,1320),y:rnd(220,430),tx:rnd(100,2400),ty:rnd(100,1700),color:colors[i%10],name:names[i%10],alive:true,impostor:i===imp,wait:rnd(1,4),chat:"",chatTime:0,chatTimer:rnd(2,6),subRole:null});
+ if(modInstalled){const rs=modManifest&&modManifest.roles||extraRoles;player.subRole=role==="impostor"?"Şekil Değiştirici":rs[Math.floor(Math.random()*rs.length)];bots.forEach(b=>b.subRole=b.impostor?"Şekil Değiştirici":rs[Math.floor(Math.random()*rs.length)])}
+ impTimer=level==="easy"?20:level==="hard"?9:13;$("menu").classList.add("hidden");$("game").classList.remove("hidden");$("result").classList.add("hidden");$("roleIntro").classList.remove("hidden","impostor","crew");$("roleIntro").classList.add(role==="impostor"?"impostor":"crew");$("roleIntroTitle").textContent=role==="impostor"?"IMPOSTOR":"CREWMATE";$("roleIntroDesc").textContent=role==="impostor"?"Botları etkisiz hâle getir.":"Görevleri tamamla ve sahtekâra dikkat et."; $("roleIntroSmall").textContent=role==="impostor"?"SAHTEKÂR OLARAK SEÇİLDİN":"MÜRETTEBAT OLARAK SEÇİLDİN";hud();if(introTimer)clearTimeout(introTimer);introTimer=setTimeout(()=>{$("roleIntro").classList.add("hidden");last=performance.now();requestAnimationFrame(loop)},2100);
+}
+function end(win,msg){if(ended)return;ended=true;playing=false;if(netHost&&netStarted)netBroadcast({type:"end",win,text:msg});$("resultTitle").textContent=win?"KAZANDIN!":"MAĞLUP OLDUN";$("resultTitle").style.color=win?"#50dbea":"#ff7889";$("resultText").textContent=msg;$("result").classList.remove("hidden")}
+function action(){if(!playing||!player.alive)return;if(netMode==="guest"){netSend(netHostConn,{type:"interact"});return}if(netHost){netInteract(localPeerId);return}if(role==="crew"){const t=nearTask();if(t){t.done=true;done++;hud();toast(t.n+" tamamlandı!");if(done===tasks.length)end(true,"Bütün görevleri bitirdin.")}else{const b=nearBody();if(b){bodies.splice(bodies.indexOf(b),1);toast("Ceset rapor edildi.")}}}else killAction()}
+function killAction(){if(!playing||role!=="impostor")return;if(netMode==="guest"){netSend(netHostConn,{type:"kill"});return}if(netHost){netKill(localPeerId);return}if(cool>0){toast("KILL beklemesi: "+Math.ceil(cool)+" sn");return}const b=nearBot();if(!b){toast("Bir mürettebat üyesine yaklaş.");return}b.alive=false;bodies.push({x:b.x,y:b.y,c:b.color});cool=level==="easy"?8:level==="hard"?15:11;hud();if(bots.every(x=>!x.alive))end(true,"Bütün botları eledin!")}
+function sabotageAction(){if(!playing||role!=="impostor")return;if(netMode==="guest"){netSend(netHostConn,{type:"sabotage"});return}if(netHost){netSabotage(localPeerId);return}if(sabotageCooldown>0){toast("Sabotaj beklemesi: "+Math.ceil(sabotageCooldown)+" sn");return}sabotageTimer=22;sabotageCooldown=38;toast("SABOTAJ! Görüş alanı daraldı.")}
+$("createParty").addEventListener("click",netCreate);$("joinParty").addEventListener("click",netJoin);$("startOnline").addEventListener("click",netStartGame);
+$("copyCode").addEventListener("click",()=>{const c=$("roomCodeText").textContent;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(()=>netStatus("Parti kodu kopyalandı."));else netStatus("Parti kodu: "+c)});
+$("partyChatSend").addEventListener("click",netChat);$("partyChatInput").addEventListener("keydown",e=>{if(e.key==="Enter")netChat()});
+
 })();
