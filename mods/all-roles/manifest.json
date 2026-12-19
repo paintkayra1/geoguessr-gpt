@@ -1,0 +1,13 @@
+{
+  "id": "among-us-gpt-all-roles",
+  "name": "Among Us GPT - All Roles",
+  "version": "1.0.0",
+  "roles": [
+    "Mühendis",
+    "Bilim İnsanı",
+    "Koruyucu Melek",
+    "Dedektif",
+    "Gözcü",
+    "Şekil Değiştirici"
+  ]
+}
