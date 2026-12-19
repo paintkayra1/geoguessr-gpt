@@ -1,4 +1,4 @@
-name: AMONG US GPT v3 - Windows ZIP + Android APK
+name: AMONG US GPT v4 - Windows ZIP + Android APK
 
 on:
   workflow_dispatch:
@@ -19,30 +19,29 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Restore v3 source
+      - name: Restore v4 source
         shell: pwsh
         run: |
-          $parts = Get-ChildItem "source-parts/among-us-gpt-v3-part*.b64" | Sort-Object Name
+          $parts = Get-ChildItem "source-parts/among-us-gpt-v4-part*.b64" | Sort-Object Name
           $encoded = ($parts | ForEach-Object { Get-Content -Raw $_.FullName }) -join ""
-          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/v3.tar.gz", [Convert]::FromBase64String($encoded))
-          tar -xzf "$env:GITHUB_WORKSPACE/v3.tar.gz" -C "$env:GITHUB_WORKSPACE"
+          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/v4.tar.gz", [Convert]::FromBase64String($encoded))
+          tar -xzf "$env:GITHUB_WORKSPACE/v4.tar.gz" -C "$env:GITHUB_WORKSPACE"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build portable EXE
         run: npm run dist:win
-      - name: Create ZIP package with Mods folder
+      - name: Create separate Windows and Mods ZIPs
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force "release/package/Mods" | Out-Null
+          New-Item -ItemType Directory -Force "release/package" | Out-Null
           Copy-Item "release/AmongUsGPT-Portable.exe" "release/package/"
-          Copy-Item "Mods/*" "release/package/Mods/" -Recurse -Force
           Copy-Item "README.md" "release/package/"
           Compress-Archive -Path "release/package/*" -DestinationPath "release/AmongUsGPT-Windows.zip" -Force
-          Compress-Archive -Path "Mods/*" -DestinationPath "release/AmongUsGPT-Mods.zip" -Force
+          Compress-Archive -Path "Mods" -DestinationPath "release/AmongUsGPT-Mods.zip" -Force
       - name: Upload Windows ZIP and separate Mods ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: AMONG-US-GPT-Windows-Package
+          name: AMONG-US-GPT-v4-Windows-and-Mods
           path: |
             release/AmongUsGPT-Windows.zip
             release/AmongUsGPT-Mods.zip
@@ -70,10 +69,10 @@ jobs:
           packages: platform-tools
       - name: Install Android build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Restore v3 source
+      - name: Restore v4 source
         run: |
-          cat source-parts/among-us-gpt-v3-part*.b64 | tr -d '\r\n' | base64 -d > v3.tar.gz
-          tar -xzf v3.tar.gz
+          cat source-parts/among-us-gpt-v4-part*.b64 | tr -d '\r\n' | base64 -d > v4.tar.gz
+          tar -xzf v4.tar.gz
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Create Android project
@@ -85,10 +84,10 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-      - name: Upload APK
+      - name: Upload direct APK
         uses: actions/upload-artifact@v4
         with:
-          name: AMONG-US-GPT-Android-APK
+          name: AMONG-US-GPT-v4-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
