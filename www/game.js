@@ -324,7 +324,7 @@ function netJoin(){
  const code=($("joinCode").value||"").trim();if(!/^\d{6}$/.test(code)){netStatus("6 haneli parti kodunu yaz.");return}
  netClose();netMode="guestLobby";localOnlineName=netName();netStatus("Partiye bağlanılıyor...");
  netPeer=new Peer(undefined,{debug:1});
- netPeer.on("open",id=>{localPeerId=id;netHostConn=netPeer.connect(code,{reliable:true});netHostConn.on("open",()=>netSend(netHostConn,{type:"join",name:localOnlineName}));netHostConn.on("data",netGuestMessage);netHostConn.on("close",()=>netStatus("Parti bağlantısı kesildi."))});
+ netPeer.on("open",id=>{localPeerId=id;netHostConn=netPeer.connect(code,{reliable:true});netHostConn.on("open",()=>netSend(netHostConn,{type:"join",name:localOnlineName}));netHostConn.on("data",netGuestMessage);netHostConn.on("close",()=>{if(netStarted)end(false,"Kurucu bağlantıyı kesti.");else netStatus("Parti bağlantısı kesildi.")})});
  netPeer.on("error",e=>netStatus(e.type==="peer-unavailable"?"Bu kodda parti bulunamadı.":"Bağlantı hatası: "+e.type));
 }
 function netHostMessage(c,m){
@@ -383,14 +383,14 @@ function netInteract(id){
  const a=netActor(id);if(!a||!a.alive)return;
  if(a.impostor){netKill(id);return}
  let t=null,dist=112;for(const q of tasks)if(!q.done&&d(a,q)<dist){t=q;dist=d(a,q)}
- if(t){t.done=true;done++;if(done===tasks.length)end(true,"Bütün görevler tamamlandı!")}
+ if(t){t.done=true;done++;hud();if(done===tasks.length)end(true,"Bütün görevler tamamlandı!") }
  else{let body=null,bd=110;for(const b of bodies)if(d(a,b)<bd){body=b;bd=d(a,b)}if(body)bodies.splice(bodies.indexOf(body),1)}
 }
 function netKill(id){
  const a=netActor(id);if(!a||!a.alive||!a.impostor||cool>0)return;
  let target=null,dist=105;for(const b of bots)if(b.alive&&d(a,b)<dist){target=b;dist=d(a,b)}
  for(const p of [player,...remotePlayers])if(p.id!==id&&p.alive&&d(a,p)<dist){target=p;dist=d(a,p)}
- if(target){target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color});cool=level==="easy"?8:level==="hard"?15:11;const crewLeft=[player,...remotePlayers,...bots].some(p=>p.alive&&!p.impostor);if(!crewLeft)end(true,"Sahtekâr bütün mürettebatı eledi!")}
+ if(target){target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color});cool=level==="easy"?8:level==="hard"?15:11;hud();const crewLeft=[player,...remotePlayers,...bots].some(p=>p.alive&&!p.impostor);if(!crewLeft)end(true,"Sahtekâr bütün mürettebatı eledi!")}
 }
 function netSabotage(id){const a=netActor(id);if(a&&a.alive&&a.impostor&&sabotageCooldown<=0){sabotageTimer=22;sabotageCooldown=38}}
 function update(dt){
@@ -433,5 +433,7 @@ function sabotageAction(){if(!playing||role!=="impostor")return;if(netMode==="gu
 $("createParty").addEventListener("click",netCreate);$("joinParty").addEventListener("click",netJoin);$("startOnline").addEventListener("click",netStartGame);
 $("copyCode").addEventListener("click",()=>{const c=$("roomCodeText").textContent;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(c).then(()=>netStatus("Parti kodu kopyalandı."));else netStatus("Parti kodu: "+c)});
 $("partyChatSend").addEventListener("click",netChat);$("partyChatInput").addEventListener("keydown",e=>{if(e.key==="Enter")netChat()});
+$("back").addEventListener("click",()=>{if(netStarted){netBroadcast({type:"end",win:false,text:"Kurucu oyundan ayrıldı."});netClose()}});
+$("home").addEventListener("click",()=>{if(netStarted)netClose()});
 
 })();
