@@ -2,12 +2,71 @@ name: AMONG US GPT - APK ve EXE Derle
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  placeholder:
+  windows-exe:
+    name: Windows EXE
+    runs-on: windows-latest
+    steps:
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bağımlılıkları kur
+        run: npm install --no-audit --no-fund
+      - name: Portable EXE üret
+        run: npm run dist:win
+      - name: EXE dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMONG-US-GPT-Windows-EXE
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  android-apk:
+    name: Android APK
     runs-on: ubuntu-latest
     steps:
-      - run: echo "Build workflow is being updated"
+      - name: Kaynak kodunu al
+        uses: actions/checkout@v4
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Java 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Android derleme paketlerini kur
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: NPM paketlerini kur
+        run: npm install --no-audit --no-fund
+      - name: Android projesini hazırla
+        run: npx cap add android
+      - name: Android dosyalarını eşitle
+        run: npx cap sync android
+      - name: APK üret
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMONG-US-GPT-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
