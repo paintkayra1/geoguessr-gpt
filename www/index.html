@@ -1,9 +1,75 @@
-<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#080f1d"><title>Among Us GPT</title><link rel="stylesheet" href="game.css"></head><body>
-<main id="menu" class="menu screen"><div class="brand"><div class="crewmateLogo"></div><div><small>GEMİDE BİRİLERİ VAR</small><h1>AMONG US <b>GPT</b></h1><p>Tek başına oyna. Botlarla hayatta kal.</p></div></div>
-<section class="card"><div class="tag">OYUN AYARLARI</div><label>Rolün<select id="role"><option value="crew">Mürettebat</option><option value="impostor">Sahtekâr</option><option value="random">Rastgele</option></select></label>
-<label>Bot sayısı<select id="count"><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
-<label>Zorluk<select id="level"><option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option></select></label>
-<button id="start" class="primary">MAÇI BAŞLAT　▶</button><div class="offline"><i></i> ÇEVRİM DIŞI • İNTERNET GEREKMEZ</div></section><div class="foot">AMONG US GPT　•　TEK OYUNCULU BOT MODU</div></main>
-<main id="game" class="screen hidden"><header><strong>◉ AMONG US <b>GPT</b></strong><span id="roleText">MÜRETTEBAT</span><span id="stat">Görevler: 0/5</span><button id="back">MENÜ</button></header><section class="stage"><canvas id="board" width="1200" height="760"></canvas><div id="toast"></div>
-<div class="touch"><div class="pad"><button data-key="up">▲</button><div><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div></div><button id="action">KULLAN</button></div>
-<div id="result" class="result hidden"><small>MAÇ TAMAMLANDI</small><h2 id="resultTitle">KAZANDIN!</h2><p id="resultText"></p><button id="again" class="primary">YENİDEN OYNA</button><button id="home">ANA MENÜ</button></div></section><footer>WASD / OK TUŞLARI: HAREKET　 •　 E / BOŞLUK: GÖREV VEYA ETKİSİZLEŞTİR</footer></main><script src="game.js"></script></body></html>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#080f1d">
+<title>Among Us GPT</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="menu" class="menu screen">
+  <div class="brand">
+    <div class="crewmateLogo"></div>
+    <div><small>GEMİDE BİRİLERİ VAR</small><h1>AMONG US <b>GPT</b></h1><p>Geniş gemi haritası • Botlarla oyna</p></div>
+  </div>
+  <nav class="menuTabs">
+    <button id="playTab" class="tab active">OYNA</button>
+    <button id="modsTab" class="tab">MODLAR</button>
+  </nav>
+  <section id="playPanel" class="card">
+    <div class="tag">OYUN AYARLARI</div>
+    <label>Rolün<select id="role"><option value="crew">Mürettebat</option><option value="impostor">Sahtekâr</option><option value="random">Rastgele</option></select></label>
+    <label>Bot sayısı<select id="count"><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+    <label>Zorluk<select id="level"><option value="easy">Kolay</option><option value="normal" selected>Normal</option><option value="hard">Zor</option></select></label>
+    <button id="start" class="primary">MAÇI BAŞLAT　▶</button>
+    <div class="offline"><i></i> ÇEVRİM DIŞI • BOTLARLA OYNA</div>
+  </section>
+  <section id="modsPanel" class="card hidden">
+    <div class="tag">MOD MERKEZİ</div>
+    <h2>Modlar</h2>
+    <p class="modHelp">Windows: Mod ZIP dosyasını oyunun yanındaki <b>Mods</b> klasörüne koy. Oyun açılırken denetlemeyi sorar. Android: ZIP dosyasını buradan seçip kur.</p>
+    <label class="fileLabel">Mod ZIP dosyası<input id="modFile" type="file" accept=".zip,application/zip"></label>
+    <button id="installMod" class="primary">SEÇİLİ MODU KUR</button>
+    <p id="modStatus" class="modStatus">Mod yok</p>
+    <p class="modNote">Desteklenen mod: Among Us GPT All Roles</p>
+  </section>
+  <div class="foot">AMONG US GPT　•　TEK OYUNCULU BOT MODU</div>
+</main>
+
+<main id="game" class="screen hidden">
+  <header>
+    <strong>◉ AMONG US <b>GPT</b></strong>
+    <span id="roleText">MÜRETTEBAT</span>
+    <span id="stat">Görevler: 0/7</span>
+    <button id="back">MENÜ</button>
+  </header>
+  <section class="stage">
+    <canvas id="board" width="1200" height="760"></canvas>
+    <div id="toast"></div>
+    <div id="roleIntro" class="roleIntro hidden">
+      <small id="roleIntroSmall">GEMİDEKİ ROLÜN</small>
+      <h1 id="roleIntroTitle">CREWMATE</h1>
+      <p id="roleIntroDesc">Görevleri tamamla ve dikkatli ol.</p>
+    </div>
+    <div class="touch">
+      <div class="pad">
+        <button data-key="up">▲</button>
+        <div><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+      </div>
+      <div class="gameControls">
+        <button id="useBtn" class="control use">KULLAN</button>
+        <button id="killBtn" class="control kill hidden">KILL</button>
+        <button id="sabotageBtn" class="control sabotage hidden">SABOTAJ</button>
+      </div>
+    </div>
+    <div id="result" class="result hidden">
+      <small>MAÇ TAMAMLANDI</small><h2 id="resultTitle">KAZANDIN!</h2><p id="resultText"></p>
+      <button id="again" class="primary">YENİDEN OYNA</button><button id="home">ANA MENÜ</button>
+    </div>
+  </section>
+  <footer>WASD / OK TUŞLARI: HAREKET　 •　 E / BOŞLUK: KULLAN</footer>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
