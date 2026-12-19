@@ -1,0 +1,10 @@
+{
+  "name":"among-us-gpt",
+  "version":"2.0.0",
+  "description":"Offline single-player game with AI bots",
+  "main":"electron/main.cjs",
+  "scripts":{"dist:win":"electron-builder --win portable --x64"},
+  "dependencies":{"@capacitor/android":"6.2.1","@capacitor/core":"6.2.1"},
+  "devDependencies":{"@capacitor/cli":"6.2.1","electron":"33.2.1","electron-builder":"25.1.8"},
+  "build":{"appId":"com.kayra.amongusgpt","productName":"Among Us GPT","directories":{"output":"release"},"files":["www/**/*","electron/**/*","package.json"],"win":{"target":[{"target":"portable","arch":["x64"]}]},"portable":{"artifactName":"AmongUsGPT-Portable.exe"}}
+}
