@@ -357,7 +357,7 @@ function netStateNew(){
  return {players:ps,bots:bs,tasks:tasks.map(t=>({...t,done:false})),bodies:[],done:0,level:$("level").value,sabotageTimer:0,sabotageCooldown:0,cool:0};
 }
 function netInit(s,id){
- netStarted=true;playing=true;ended=false;level=s.level||"normal";
+ netMode=netHost?"host":"guest";netStarted=true;playing=true;ended=false;level=s.level||"normal";
  const me=s.players.find(p=>p.id===id);if(!me)return;
  player={...me};role=player.impostor?"impostor":"crew";remotePlayers=s.players.filter(p=>p.id!==id).map(p=>({...p,input:{x:0,y:0}}));
  bots=s.bots.map(b=>({...b}));bodies=s.bodies.map(b=>({...b}));s.tasks.forEach((t,i)=>{tasks[i].done=!!t.done});
@@ -390,7 +390,7 @@ function netKill(id){
  const a=netActor(id);if(!a||!a.alive||!a.impostor||cool>0)return;
  let target=null,dist=105;for(const b of bots)if(b.alive&&d(a,b)<dist){target=b;dist=d(a,b)}
  for(const p of [player,...remotePlayers])if(p.id!==id&&p.alive&&d(a,p)<dist){target=p;dist=d(a,p)}
- if(target){target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color});cool=level==="easy"?8:level==="hard"?15:11}
+ if(target){target.alive=false;bodies.push({x:target.x,y:target.y,c:target.color});cool=level==="easy"?8:level==="hard"?15:11;const crewLeft=[player,...remotePlayers,...bots].some(p=>p.alive&&!p.impostor);if(!crewLeft)end(true,"Sahtekâr bütün mürettebatı eledi!")}
 }
 function netSabotage(id){const a=netActor(id);if(a&&a.alive&&a.impostor&&sabotageCooldown<=0){sabotageTimer=22;sabotageCooldown=38}}
 function update(dt){
