@@ -22,9 +22,7 @@ jobs:
       - name: Restore game source
         shell: pwsh
         run: |
-          $encoded = (Get-Content -Raw "source-parts/among-us-gpt-v2.b64").Trim()
-          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/source-v2.tar.gz", [Convert]::FromBase64String($encoded))
-          tar -xzf "$env:GITHUB_WORKSPACE/source-v2.tar.gz" -C "$env:GITHUB_WORKSPACE"
+          tar -xzf "$env:GITHUB_WORKSPACE/source-parts/among-us-gpt-v2.b64" -C "$env:GITHUB_WORKSPACE"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build portable EXE
@@ -60,8 +58,7 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Restore game source
         run: |
-          base64 -d source-parts/among-us-gpt-v2.b64 > source-v2.tar.gz
-          tar -xzf source-v2.tar.gz
+          tar -xzf source-parts/among-us-gpt-v2.b64
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Create Android project
