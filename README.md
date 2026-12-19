@@ -1,13 +1,25 @@
 # AMONG US GPT
 
-Godot kullanmadan hazırlanmış Türkçe oyun projesi. Kaynak paket `AMONG-US-GPT-source.zip` içindedir.
+Türkçe, Godot kullanmayan JavaScript + Canvas oyun projesi.
 
-## APK ve EXE alma
-1. Depodaki **Actions** sekmesine gir.
+## APK ve EXE derleme
+1. **Actions** sekmesine gir.
 2. **AMONG US GPT - APK ve EXE Derle** iş akışını aç.
-3. **Run workflow** ile elle başlatabilir veya yeni push sonrası otomatik çalışmasını bekleyebilirsin.
-4. İşlem tamamlanınca çalıştırmayı aç ve **Artifacts** alanından `AMONG-US-GPT-Windows-EXE` ve `AMONG-US-GPT-Android-APK` dosyalarını indir.
+3. İstersen **Run workflow** ile elle başlat. Ana dala yeni commit gelince de otomatik derleme başlar.
+4. Çalıştırma tamamlanıp başarılı olunca **Artifacts** alanından:
+   - `AMONG-US-GPT-Windows-EXE`
+   - `AMONG-US-GPT-Android-APK`
+   dosyalarını indir.
 
-Derleme çıktıları GitHub Actions tarafından oluşturulur; ZIP'in yüklenmesi tek başına APK/EXE üretildiği anlamına gelmez. Başarılı bir Actions çalıştırması gerekir.
+## Kaynak kod
+Kaynak arşivi, GitHub'ın dosya boyutu sınırlarını aşmaması için `source-parts/part00.b64`–`part05.b64` dosyalarına bölünmüştür. Actions iş akışı bu parçaları birleştirerek `AmongUsGPT_JS` projesini çıkarır.
 
-Kaynak kodu Godot değil; JavaScript + Canvas, Electron (Windows), Capacitor (Android) ve PeerJS/WebRTC (çevrim içi oda bağlantısı) kullanır.
+## Teknoloji
+- Oyun: JavaScript + Canvas
+- Windows: Electron (taşınabilir x64 EXE)
+- Android: Capacitor (debug APK)
+- Çevrim içi oda: PeerJS / WebRTC, 6 haneli oda kodu
+
+> Kaynak dosyalarının depoda olması, APK veya EXE'nin hazır olduğu anlamına gelmez. Dosyalar ancak ilgili GitHub Actions işi başarılı olursa Artifacts bölümünde oluşur.
+
+Çevrim içi P2P bağlantı, internet ve eşler arası bağlantıya izin veren ağ koşulları gerektirir. Bu ilk sürümde bağlantı kopmasında kalıcı yeniden bağlanma ve özel TURN sunucusu bulunmaz.
