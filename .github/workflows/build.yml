@@ -1,4 +1,4 @@
-name: AMONG US GPT - Cross Platform Build
+name: AMONG US GPT v3 - Windows ZIP + Android APK
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows-exe:
-    name: Windows EXE
+    name: Windows EXE package
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -19,19 +19,33 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Restore game source
+      - name: Restore v3 source
         shell: pwsh
         run: |
-          tar -xzf "$env:GITHUB_WORKSPACE/source-parts/among-us-gpt-v2.b64" -C "$env:GITHUB_WORKSPACE"
+          $parts = Get-ChildItem "source-parts/among-us-gpt-v3-part*.b64" | Sort-Object Name
+          $encoded = ($parts | ForEach-Object { Get-Content -Raw $_.FullName }) -join ""
+          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/v3.tar.gz", [Convert]::FromBase64String($encoded))
+          tar -xzf "$env:GITHUB_WORKSPACE/v3.tar.gz" -C "$env:GITHUB_WORKSPACE"
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build portable EXE
         run: npm run dist:win
-      - name: Upload EXE
+      - name: Create ZIP package with Mods folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "release/package/Mods" | Out-Null
+          Copy-Item "release/AmongUsGPT-Portable.exe" "release/package/"
+          Copy-Item "Mods/*" "release/package/Mods/" -Recurse -Force
+          Copy-Item "README.md" "release/package/"
+          Compress-Archive -Path "release/package/*" -DestinationPath "release/AmongUsGPT-Windows.zip" -Force
+          Compress-Archive -Path "Mods/*" -DestinationPath "release/AmongUsGPT-Mods.zip" -Force
+      - name: Upload Windows ZIP and separate Mods ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: AMONG-US-GPT-Windows-EXE
-          path: release/*.exe
+          name: AMONG-US-GPT-Windows-Package
+          path: |
+            release/AmongUsGPT-Windows.zip
+            release/AmongUsGPT-Mods.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -56,9 +70,10 @@ jobs:
           packages: platform-tools
       - name: Install Android build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Restore game source
+      - name: Restore v3 source
         run: |
-          tar -xzf source-parts/among-us-gpt-v2.b64
+          cat source-parts/among-us-gpt-v3-part*.b64 | tr -d '\r\n' | base64 -d > v3.tar.gz
+          tar -xzf v3.tar.gz
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Create Android project
