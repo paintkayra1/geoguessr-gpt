@@ -19,20 +19,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Kaynak paketini aç
+      - name: Kaynak arşivini oluştur
         shell: pwsh
-        run: Expand-Archive -Path "$env:GITHUB_WORKSPACE/AMONG-US-GPT-source.zip" -DestinationPath "$env:GITHUB_WORKSPACE/extracted" -Force
+        run: |
+          $parts = Get-ChildItem "$env:GITHUB_WORKSPACE/source-parts/*.b64" | Sort-Object Name
+          $encoded = ($parts | ForEach-Object { Get-Content -Raw $_.FullName }) -join ""
+          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/source.tar.gz", [Convert]::FromBase64String($encoded))
+          tar -xzf "$env:GITHUB_WORKSPACE/source.tar.gz" -C "$env:GITHUB_WORKSPACE"
       - name: Bağımlılıkları kur ve EXE üret
         shell: pwsh
         run: |
-          Set-Location "$env:GITHUB_WORKSPACE/extracted/AmongUsGPT_JS"
+          Set-Location "$env:GITHUB_WORKSPACE/AmongUsGPT_JS"
           npm install --no-audit --no-fund
           npm run dist:win
       - name: EXE dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
           name: AMONG-US-GPT-Windows-EXE
-          path: extracted/AmongUsGPT_JS/release/*.exe
+          path: AmongUsGPT_JS/release/*.exe
           if-no-files-found: error
           retention-days: 30
 
@@ -53,11 +57,13 @@ jobs:
           java-version: '21'
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
-      - name: Kaynak paketini aç
-        run: unzip -q AMONG-US-GPT-source.zip -d extracted
+      - name: Kaynak arşivini oluştur
+        run: |
+          cat source-parts/*.b64 | tr -d '\r\n' | base64 -d > source.tar.gz
+          tar -xzf source.tar.gz
       - name: Android APK üret
         run: |
-          cd extracted/AmongUsGPT_JS
+          cd AmongUsGPT_JS
           npm install --no-audit --no-fund
           npm run build
           npx cap add android
@@ -69,6 +75,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AMONG-US-GPT-Android-APK
-          path: extracted/AmongUsGPT_JS/android/app/build/outputs/apk/debug/app-debug.apk
+          path: AmongUsGPT_JS/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
