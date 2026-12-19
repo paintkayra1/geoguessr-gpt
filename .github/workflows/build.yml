@@ -1,4 +1,4 @@
-name: AMONG US GPT - APK ve EXE Derle
+name: AMONG US GPT - Cross Platform Build
 
 on:
   workflow_dispatch:
@@ -13,17 +13,23 @@ jobs:
     name: Windows EXE
     runs-on: windows-latest
     steps:
-      - name: Kaynak kodunu al
+      - name: Checkout
         uses: actions/checkout@v4
-      - name: Node.js kur
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Bağımlılıkları kur
+      - name: Restore game source
+        shell: pwsh
+        run: |
+          $encoded = (Get-Content -Raw "source-parts/among-us-gpt-v2.b64").Trim()
+          [IO.File]::WriteAllBytes("$env:GITHUB_WORKSPACE/source-v2.tar.gz", [Convert]::FromBase64String($encoded))
+          tar -xzf "$env:GITHUB_WORKSPACE/source-v2.tar.gz" -C "$env:GITHUB_WORKSPACE"
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Portable EXE üret
+      - name: Build portable EXE
         run: npm run dist:win
-      - name: EXE dosyasını yükle
+      - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: AMONG-US-GPT-Windows-EXE
@@ -35,35 +41,39 @@ jobs:
     name: Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: Kaynak kodunu al
+      - name: Checkout
         uses: actions/checkout@v4
-      - name: Node.js kur
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Java 21 kur
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Android SDK kur
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
-      - name: Android derleme paketlerini kur
+      - name: Install Android build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: NPM paketlerini kur
+      - name: Restore game source
+        run: |
+          base64 -d source-parts/among-us-gpt-v2.b64 > source-v2.tar.gz
+          tar -xzf source-v2.tar.gz
+      - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Android projesini hazırla
+      - name: Create Android project
         run: npx cap add android
-      - name: Android dosyalarını eşitle
+      - name: Sync Android project
         run: npx cap sync android
-      - name: APK üret
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
-      - name: APK dosyasını yükle
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AMONG-US-GPT-Android-APK
