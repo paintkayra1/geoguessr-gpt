@@ -57,6 +57,8 @@ jobs:
           java-version: '21'
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools;platforms;android-35;build-tools;35.0.0
       - name: Kaynak arşivini oluştur
         run: |
           cat source-parts/*.b64 | tr -d '\r\n' | base64 -d > source.tar.gz
