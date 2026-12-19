@@ -11,7 +11,7 @@
 <main id="menu" class="menu screen">
   <div class="brand">
     <div class="crewmateLogo"></div>
-    <div><small>GEMİDE BİRİLERİ VAR</small><h1>AMONG US <b>GPT</b></h1><p>Geniş gemi haritası • Botlarla oyna</p></div>
+    <div><small>GEMİDE BİRİLERİ VAR</small><h1>AMONG US <b>GPT</b></h1><p>Geniş gemi haritası • Arkadaşlarınla da oyna</p></div>
   </div>
   <nav class="menuTabs">
     <button id="playTab" class="tab active">OYNA</button>
@@ -25,6 +25,29 @@
     <button id="start" class="primary">MAÇI BAŞLAT　▶</button>
     <div class="offline"><i></i> ÇEVRİM DIŞI • BOTLARLA OYNA</div>
   </section>
+    <section id="onlinePanel" class="card onlinePanel">
+      <div class="tag">ÇEVRİM İÇİ PARTİ</div>
+      <label>Oyuncu adın<input id="onlineName" maxlength="14" value="Kayra" placeholder="Adını yaz"></label>
+      <div class="onlineButtons">
+        <button id="createParty" class="primary">PARTİ OLUŞTUR</button>
+      </div>
+      <div class="joinRow">
+        <input id="joinCode" inputmode="numeric" maxlength="6" placeholder="6 haneli kod">
+        <button id="joinParty">KODA KATIL</button>
+      </div>
+      <p id="onlineStatus" class="onlineStatus">PC ve Android aynı odaya bağlanabilir.</p>
+      <div id="lobbyBox" class="lobbyBox hidden">
+        <div class="roomCodeLine"><span>PARTİ KODU</span><b id="roomCodeText">------</b><button id="copyCode">KOPYALA</button></div>
+        <div class="lobbyTitle">LOBİDEKİ OYUNCULAR</div>
+        <div id="partyPlayers" class="partyPlayers"></div>
+        <div class="joinRow">
+          <input id="partyChatInput" maxlength="100" placeholder="Lobi sohbeti">
+          <button id="partyChatSend">GÖNDER</button>
+        </div>
+        <div id="partyChat" class="partyChat"></div>
+        <button id="startOnline" class="primary hidden">OYUNU BAŞLAT</button>
+      </div>
+    </section>
   <section id="modsPanel" class="card hidden">
     <div class="tag">MOD MERKEZİ</div>
     <h2>Modlar</h2>
@@ -34,7 +57,7 @@
     <p id="modStatus" class="modStatus">Mod yok</p>
     <p class="modNote">Desteklenen mod: Among Us GPT All Roles</p>
   </section>
-  <div class="foot">AMONG US GPT　•　TEK OYUNCULU BOT MODU</div>
+  <div class="foot">AMONG US GPT　•　ÇEVRİM İÇİ + BOT MODU</div>
 </main>
 
 <main id="game" class="screen hidden">
@@ -70,6 +93,7 @@
   </section>
   <footer>WASD / OK TUŞLARI: HAREKET　 •　 E / BOŞLUK: KULLAN</footer>
 </main>
+<script src="peerjs.min.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
