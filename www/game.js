@@ -226,27 +226,56 @@ function showPanel(which){
  $("playTab").classList.toggle("active",!mods);$("modsTab").classList.toggle("active",mods);
 }
 async function parseModZip(file){
- const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
- let offset=0;
- while(offset+30<bytes.length){
-  if(view.getUint32(offset,true)!==0x04034b50){offset++;continue}
-  const method=view.getUint16(offset+8,true),compressedSize=view.getUint32(offset+18,true);
-  const nameLen=view.getUint16(offset+26,true),extraLen=view.getUint16(offset+28,true);
-  const name=new TextDecoder().decode(bytes.slice(offset+30,offset+30+nameLen));
-  const start=offset+30+nameLen+extraLen,end=start+compressedSize;
-  if(end>bytes.length)break;
-  if(name.toLowerCase().endsWith("manifest.json")){
-   let raw=bytes.slice(start,end);
-   if(method===8){
-    if(typeof DecompressionStream==="undefined")throw new Error("Bu cihaz ZIP sıkıştırmasını açamıyor.");
-    const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    raw=new Uint8Array(await new Response(stream).arrayBuffer());
-   }else if(method!==0)throw new Error("Bu ZIP sıkıştırma türü desteklenmiyor.");
-   return JSON.parse(new TextDecoder().decode(raw));
-  }
-  offset=end;
+ const readManifest=raw=>JSON.parse(new TextDecoder().decode(raw));
+ const inflate=async(method,raw)=>{
+  if(method===0)return raw;
+  if(method!==8)throw new Error("ZIP sıkıştırma türü desteklenmiyor ("+method+").");
+  if(typeof DecompressionStream==="undefined")throw new Error("Bu Android sürümü ZIP açmayı desteklemiyor.");
+  const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+ };
+ // Manifest dosyası doğrudan seçilmişse de kabul et.
+ if(file.name&&file.name.toLowerCase()==="manifest.json"){
+  return readManifest(new Uint8Array(await file.arrayBuffer()));
  }
- throw new Error("ZIP içinde manifest.json bulunamadı.");
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ const decodeName=(start,len)=>new TextDecoder().decode(bytes.slice(start,start+len)).replace(/\\/g,"/");
+ // Önce ZIP merkez dizinini oku. Bu yöntem data-descriptor kullanan Android ZIP'lerinde de çalışır.
+ for(let p=bytes.length-22;p>=Math.max(0,bytes.length-65558);p--){
+  if(view.getUint32(p,true)!==0x06054b50)continue;
+  const count=view.getUint16(p+10,true),dirSize=view.getUint32(p+12,true),dirStart=view.getUint32(p+16,true);
+  let q=dirStart;
+  for(let i=0;i<count&&q+46<=bytes.length&&q<dirStart+dirSize;i++){
+   if(view.getUint32(q,true)!==0x02014b50)break;
+   const method=view.getUint16(q+10,true),compressed=view.getUint32(q+20,true);
+   const nameLen=view.getUint16(q+28,true),extraLen=view.getUint16(q+30,true),commentLen=view.getUint16(q+32,true);
+   const local=view.getUint32(q+42,true),name=decodeName(q+46,nameLen);
+   if(name.toLowerCase().split("/").pop()==="manifest.json"){
+    if(view.getUint32(local,true)!==0x04034b50)throw new Error("manifest.json ZIP kaydı bozuk.");
+    const ln=view.getUint16(local+26,true),le=view.getUint16(local+28,true),start=local+30+ln+le;
+    const raw=await inflate(method,bytes.slice(start,start+compressed));
+    return readManifest(raw);
+   }
+   q+=46+nameLen+extraLen+commentLen;
+  }
+  break;
+ }
+ // Eski/standart ZIP'ler için yerel başlık taraması yedeği.
+ let offset=0;
+ while(offset+30<=bytes.length){
+  if(view.getUint32(offset,true)!==0x04034b50){offset++;continue}
+  const flags=view.getUint16(offset+6,true),method=view.getUint16(offset+8,true);
+  const compressed=view.getUint32(offset+18,true),nameLen=view.getUint16(offset+26,true),extraLen=view.getUint16(offset+28,true);
+  const name=decodeName(offset+30,nameLen),start=offset+30+nameLen+extraLen;
+  if(!(flags&8)&&name.toLowerCase().split("/").pop()==="manifest.json"){
+   return readManifest(await inflate(method,bytes.slice(start,start+compressed)));
+  }
+  if(flags&8)break;
+  if(compressed===0){offset=start;continue}
+  offset=start+compressed;
+ }
+ throw new Error("ZIP içinde manifest.json bulunamadı. Mod ZIP dosyasını seçtiğinden emin ol.");
 }
 $("playTab").addEventListener("click",()=>showPanel("play"));
 $("modsTab").addEventListener("click",()=>showPanel("mods"));
