@@ -27,6 +27,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check game JavaScript
         run: node --check www/game.js
+      - name: Bundle PeerJS for desktop
+        run: npm run copy:peer
       - name: Build portable EXE
         run: npm run dist:win
       - name: Package EXE with empty Mods folder
@@ -74,6 +76,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Check game JavaScript
         run: node --check www/game.js
+      - name: Bundle PeerJS for Android
+        run: npm run copy:peer
       - name: Create Android project
         run: npx cap add android
       - name: Sync Android project
